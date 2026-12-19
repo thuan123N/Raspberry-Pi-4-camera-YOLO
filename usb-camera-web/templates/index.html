@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101510">
+  <title>USB Camera | Pi Vision</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Pi Vision home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>PI <b>VISION</b></span>
+      </a>
+      <div class="camera-status"><span class="status-dot" id="statusDot"></span><span id="statusText">CONNECTING</span></div>
+    </header>
+
+    <section class="workspace" aria-labelledby="pageTitle">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">INPUT 01 <span>///</span> YOLO11N NCNN</p>
+          <h1 id="pageTitle">Live detection</h1>
+        </div>
+        <div class="metrics"><span><b id="fps">0.0</b> FPS</span><span><b id="detectionCount">0</b> OBJECTS</span></div>
+      </div>
+
+      <div class="feed-frame">
+        <img class="feed" src="/stream" alt="Live feed from the Raspberry Pi USB camera">
+        <div class="feed-label"><span class="record-dot"></span> LIVE</div>
+        <span class="feed-corner">PI / CAM 01</span>
+      </div>
+
+      <footer class="feed-footer">
+        <span>DEVICE <b>USB CAMERA</b></span>
+        <span>HOST <b>RASPBERRY PI</b></span>
+        <span>MODE <b>LAN ONLY</b></span>
+      </footer>
+      <div class="detections" id="detections"><span class="empty-state">WAITING FOR OBJECTS</span></div>
+    </section>
+  </main>
+  <script>
+    const statusText = document.querySelector("#statusText");
+    const statusDot = document.querySelector("#statusDot");
+    async function checkCamera() {
+      try {
+        const response = await fetch("/health", { cache: "no-store" });
+        const state = await response.json();
+        statusText.textContent = state.camera_ready ? "CAMERA READY" : "CAMERA OFFLINE";
+        statusDot.classList.toggle("offline", !state.camera_ready);
+        document.querySelector("#fps").textContent = state.fps.toFixed(1);
+        document.querySelector("#detectionCount").textContent = state.detections.length;
+        const detections = document.querySelector("#detections");
+        detections.replaceChildren();
+        if (!state.detections.length) {
+          detections.innerHTML = '<span class="empty-state">NO OBJECTS DETECTED</span>';
+        } else {
+          for (const detection of state.detections) {
+            const item = document.createElement("span");
+            item.className = "detection-tag";
+            item.textContent = `${detection.name} / ${Math.round(detection.confidence * 100)}%`;
+            detections.append(item);
+          }
+        }
+      } catch {
+        statusText.textContent = "SERVER OFFLINE";
+        statusDot.classList.add("offline");
+      }
+    }
+    checkCamera();
+    setInterval(checkCamera, 1000);
+  </script>
+</body>
+</html>
